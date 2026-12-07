@@ -47,6 +47,8 @@ Nothing is installed and nothing is uploaded.
 5. Type your text and press **Run**. Ctrl+Enter (⌘+Enter on a Mac) works in the text, key and order fields.
 6. Press **Copy the result**. If copying fails, the output is selected for you to copy by hand.
 
+Changing the text, mode, character order, key or custom order clears the previous output and completion feedback. Press **Run** again with the new settings. Changing only the display language keeps the output.
+
 ### Examples
 
 | Input | Order | Key | Mode | Result |
@@ -80,7 +82,11 @@ Number the positions in the order from 0. With plaintext position *p*, ciphertex
 
 The key runs from 0 to *n* − 1, and 0 changes nothing. **That leaves 45 useful keys (47 for iroha), so brute force breaks it immediately.** Internally, negative keys and keys larger than the character count are normalised into the same range.
 
-Input and custom orders are normalised with Unicode NFC before processing, so `か` followed by a combining dakuten is treated as `が` — though the text in the box is left as you typed it. Counts are per code point after normalisation, and a newline or an emoji counts as one character.
+Plaintext is normalised with Unicode NFC before encryption, and custom orders are normalised when read. In plaintext, `か` followed by a combining dakuten is treated as `が`; the text in the input box is left as you typed it.
+
+Decryption preserves the ciphertext's code points without normalising them. Normalisation could combine or reorder characters placed next to one another by encryption. Decrypting with the same order and key recovers the NFC-normalised plaintext, not its original decomposed spelling. Copy ciphertext exactly as output; normalising it in another program can prevent recovery.
+
+Counts follow the same rule: NFC-normalised plaintext for encryption, and the original ciphertext code points for decryption. A newline or a single-code-point emoji counts as one character.
 
 ---
 
@@ -104,6 +110,8 @@ Node's own test runner. No dependencies. GitHub Actions runs the same tests on e
 
 The tests cover the cipher itself, the examples in the Japanese README (they are recomputed and checked), the character sets, contrast ratios, line lengths, static properties of the HTML, and the Japanese and English dictionaries — that they hold the same keys, that the placeholders match, and that no Japanese is left untranslated in the English side.
 
+Regression tests also cover round trips with combining characters, output clearing after input or setting changes, and suppression of obsolete clipboard feedback.
+
 Two exceptions are deliberate: the language button shows the *other* language, and the example character order stays in kana, because that is what this tool operates on.
 
 ---
@@ -124,7 +132,9 @@ Two exceptions are deliberate: the language button shows the *other* language, a
 
 ## 🔒 Privacy
 
-Nothing is sent anywhere, and nothing you type is stored. The only things kept in `localStorage` are your theme and your language. The page carries a Content Security Policy and a `no-referrer` referrer policy.
+Nothing is sent anywhere, and nothing you type is stored. Only your language choice is kept in `localStorage`. The page carries a Content Security Policy and a `no-referrer` referrer policy.
+
+The input and custom-order fields are cleared only by **Clear all**. The output is also cleared when you change the input or settings.
 
 ---
 
@@ -140,7 +150,9 @@ japanese-caesar-cipher/
 │   ├── format.test.js     # line lengths
 │   ├── html.test.js       # static checks on the HTML
 │   ├── i18n.test.js       # the Japanese and English dictionaries
-│   └── readme.test.js     # the examples and character sets in the README
+│   ├── output-state.test.js # setting changes and pending clipboard feedback
+│   ├── readme.test.js     # the examples and character sets in the README
+│   └── unicode-roundtrip.test.js # round trips with combining characters
 ├── cipher.js              # the cipher, with no DOM
 ├── i18n.js                # Japanese and English text
 ├── index.html

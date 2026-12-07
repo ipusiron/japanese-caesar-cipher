@@ -23,7 +23,9 @@
   }
 
   function shiftText(text, chars, key, options = {}) {
-    const source = String(text).normalize('NFC');
+    // Ciphertext may contain adjacent code points that NFC would combine or reorder.
+    // Normalize plaintext once; decrypt the exact code points emitted by encryption.
+    const source = options.decrypt ? String(text) : String(text).normalize('NFC');
     const length = chars.length;
     if (length === 0) return source;
     const normalizedKey = normalizeKey(key, length);
@@ -39,8 +41,8 @@
     return chars.map((character, index) => [character, chars[(index + shift) % length]]);
   }
 
-  function countStats(text, chars) {
-    const source = String(text).normalize('NFC');
+  function countStats(text, chars, options = {}) {
+    const source = options.decrypt ? String(text) : String(text).normalize('NFC');
     const set = new Set(chars);
     const total = [...source].length;
     const target = [...source].filter((character) => set.has(character)).length;
