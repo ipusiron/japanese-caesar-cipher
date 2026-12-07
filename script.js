@@ -27,6 +27,7 @@ class JapaneseCaesarCipher {
     this.statusTimer = null;
     this.processTimer = null;
     this.copyTimer = null;
+    this.outputRevision = 0;
     this.setupEventListeners();
     this.toggleCustomOrderInput(); // 初期状態を設定
     this.updateCharacterCount(); // 初期文字数カウンターを設定
@@ -103,6 +104,24 @@ class JapaneseCaesarCipher {
   }
 
   /**
+   * 入力や条件が変わったら、旧出力と完了通知を取り消す。
+   * 世代番号で、以前に始めた非同期コピーの通知も無効にする。
+   * @private
+   */
+  invalidateOutput() {
+    this.outputRevision += 1;
+    this.elements.output.value = '';
+    clearTimeout(this.statusTimer);
+    clearTimeout(this.processTimer);
+    clearTimeout(this.copyTimer);
+    this.elements.statusMessage.textContent = '';
+    this.elements.statusMessage.className = 'toast';
+    this.setProcessButton('idle');
+    this.setCopyButton('idle');
+    this.elements.copyBtn.classList.remove('copy-success');
+  }
+
+  /**
    * すべてをクリア
    * @private
    */
@@ -110,7 +129,7 @@ class JapaneseCaesarCipher {
     try {
       // 入力・出力をクリア
       this.elements.input.value = '';
-      this.elements.output.value = '';
+      this.invalidateOutput();
 
       // 並び順にかかわらず、カスタム文字順序もクリア
       this.elements.customOrder.value = '';
@@ -118,9 +137,6 @@ class JapaneseCaesarCipher {
       // 統計と対応表を現在の設定で更新
       this.updateCharacterCount();
       this.updateTableOnInput();
-      clearTimeout(this.processTimer);
-      this.setProcessButton('idle');
-
       // フォーカスを入力欄に移動
       this.elements.input.focus();
       this.showSuccess(t('msg.cleared'));
@@ -134,6 +150,7 @@ class JapaneseCaesarCipher {
    * @private
    */
   async copyOutput() {
+    const outputRevision = this.outputRevision;
     try {
       const outputText = this.elements.output.value;
       if (!outputText || outputText.trim() === '') {
@@ -143,6 +160,7 @@ class JapaneseCaesarCipher {
 
       // クリップボードAPI使用
       await navigator.clipboard.writeText(outputText);
+      if (outputRevision !== this.outputRevision) return;
       this.showSuccess(t('msg.copied'));
 
       // コピーボタンの視覚的フィードバック
@@ -154,6 +172,7 @@ class JapaneseCaesarCipher {
         this.elements.copyBtn.classList.remove('copy-success');
       }, 2000);
     } catch (error) {
+      if (outputRevision !== this.outputRevision) return;
       this.showWarning(t('msg.copyFailed'));
       this.elements.output.focus();
       this.elements.output.select();
@@ -199,7 +218,15 @@ class JapaneseCaesarCipher {
    * @private
    */
   setupEventListeners() {
-    this.elements.mode.addEventListener('change', () => this.updateTableOnInput());
+    for (const [name, event] of [
+      ['mode', 'change'], ['order', 'change'], ['key', 'input'], ['customOrder', 'input'], ['input', 'input']
+    ]) {
+      this.elements[name].addEventListener(event, () => this.invalidateOutput());
+    }
+    this.elements.mode.addEventListener('change', () => {
+      this.updateTableOnInput();
+      this.updateCharacterCount();
+    });
     this.elements.order.addEventListener('change', () => {
       this.toggleCustomOrderInput();
       this.updateTableOnInput();
@@ -243,7 +270,7 @@ class JapaneseCaesarCipher {
     const inputText = this.elements.input.value;
     const order = this.elements.order.value;
     const characterArray = this.getCharacterArray(order);
-    const stats = JapaneseCaesar.countStats(inputText, characterArray);
+    const stats = JapaneseCaesar.countStats(inputText, characterArray, { decrypt: this.elements.mode.value === 'decrypt' });
 
     this.elements.totalChars.textContent = stats.total.toString();
     this.elements.targetChars.textContent = stats.target.toString();
@@ -366,6 +393,7 @@ class JapaneseCaesarCipher {
    * テキストを処理（暗号化/復号）
    */
   processText() {
+    this.invalidateOutput();
     if (!this.validateInput()) {
       this.updateTableOnInput();
       return;

@@ -33,9 +33,16 @@ Japanese Caesar Cipher tool for encrypting/decrypting hiragana characters. Part 
 **Key Methods**:
 - `normalizeKey()` - Normalize any integer key modulo the alphabet length
 - `parseOrder()` - Validate NFC-normalized custom characters by code point
-- `shiftText()` - Encrypt/decrypt NFC-normalized text, preserving characters outside the alphabet
+- `shiftText()` - NFC-normalize plaintext before encryption; decrypt raw ciphertext code points without normalization
 - `buildTable()` - Build input/output character pairs
-- `countStats()` - Count total, target, and other code points after NFC normalization
+- `countStats()` - Count total, target, and other code points; pass `{ decrypt: true }` for raw ciphertext, otherwise count after NFC
+
+The round-trip contract is `decrypt(encrypt(text)) === text.normalize('NFC')` with the same alphabet and key.
+Ciphertext must never be normalized: adjacent mapped characters can compose or reorder, including combining marks outside the alphabet.
+Custom orders retain their existing NFC parsing. Do not reject all combining characters as a workaround.
+
+Text/mode/order/key/custom-order edits clear the previous output and completion feedback; display-language changes preserve output.
+`outputRevision` prevents a pending clipboard operation from restoring obsolete notifications or moving focus after edits or a new run.
 
 ## Development Commands
 
@@ -65,7 +72,7 @@ Use classic scripts rather than ES modules so file:// remains supported.
 
 - Values are inserted only with textContent and value, never as HTML
 - Do not rewrite input/custom order values (except the explicit Clear action)
-- Keep the meta CSP and no-referrer policy; no network calls, localStorage, or cookies
+- Keep the meta CSP and no-referrer policy; no network calls or cookies. localStorage holds only the language choice
 - Character patterns remain visible (frequency analysis possible)
 - HTML maxlength: input 100,000 and custom order 1,000 UTF-16 code units
 - UI key limits: aiueo 0-45, iroha 0-47, custom 0-(code point count-1)
